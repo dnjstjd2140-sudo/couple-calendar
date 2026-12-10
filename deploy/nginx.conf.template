@@ -1,25 +1,38 @@
+# nginx 공식 이미지가 시작할 때 ${PUBLIC_URL} 을 환경변수로 채운다 (/etc/nginx/templates).
 server {
     listen 80;
     server_name _;
     root /usr/share/nginx/html;
     index index.html;
 
+    # HTTPS 입구(Caddy)를 거치지 않고 예전 주소(http://IP:8081)로 오면 HTTPS 주소로 넘긴다
+    set $via_https "${PUBLIC_URL}";
+    if ($http_x_forwarded_proto = "https") {
+        set $via_https "";
+    }
+
     location /api/ {
         proxy_pass http://app:8081;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto;
     }
 
     # 빌드 파일은 길게 캐시, index.html 은 항상 새로
     location /assets/ {
+        if ($via_https) {
+            return 301 $via_https$request_uri;
+        }
         expires 30d;
         add_header Cache-Control "public, immutable";
     }
 
-    # SPA 라우팅 (/c/링크코드)
+    # SPA 라우팅
     location / {
+        if ($via_https) {
+            return 301 $via_https$request_uri;
+        }
         add_header Cache-Control "no-cache";
         try_files $uri /index.html;
     }

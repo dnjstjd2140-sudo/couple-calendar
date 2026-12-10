@@ -39,10 +39,30 @@ services:
       context: .
       dockerfile: deploy/Dockerfile.web
     restart: unless-stopped
+    environment:
+      # HTTPS 주소. 넣으면 예전 http://IP:8081 로 온 사람을 이 주소로 넘긴다. 비우면 안 넘긴다.
+      PUBLIC_URL: ${PUBLIC_URL:-}
     depends_on:
       - app
     ports:
       - "8081:80" # telpo 가 80 을 쓰므로 8081
 
+  # HTTPS 입구: 443 으로 받아 web 으로 넘긴다. 인증서는 자동 발급·갱신 (caddy-data 볼륨에 보관)
+  https:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - web
+    environment:
+      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:-localhost}
+    ports:
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
 volumes:
   couplecal-db-data:
+  caddy-data:
+  caddy-config:

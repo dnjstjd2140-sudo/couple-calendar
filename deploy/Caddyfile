@@ -1,0 +1,11 @@
+# HTTPS 입구. 인증서(Let's Encrypt)를 자동으로 받고 갱신한다.
+# 서버의 80 포트는 telpo 가 쓰므로 443 만 열고, 인증도 443 으로 받는다(TLS-ALPN).
+{$PUBLIC_DOMAIN} {
+	tls {
+		issuer acme {
+			disable_http_challenge
+		}
+	}
+	encode gzip
+	reverse_proxy web:80
+}
