@@ -11,6 +11,8 @@ import { TOGETHER_COLOR, copyText, eventsOn, inviteUrl, memberColor, monthDays, 
 import type { CalEvent, EventInput, RoomDetail } from '../types'
 
 const REFRESH_MS = 30_000
+/** 알림 링크로 들어왔을 때 날짜 칸을 강조하는 시간 (깜박임 3번 약 2.5초 + 옅은 강조 후 사라짐) */
+const FLASH_MS = 7_500
 
 type FormState = { event: CalEvent | null; date: string } | null
 
@@ -22,6 +24,9 @@ export default function RoomPage() {
   const [params, setParams] = useSearchParams()
 
   const [room, setRoom] = useState<RoomDetail | null>(null)
+  // 카톡 알림 링크(?date=2026-12-24&event=57)로 들어오면: 그 달로 가서 날짜 칸을 깜박이고, 그날 목록에서 그 일정을 강조
+  const [flashDate, setFlashDate] = useState<string | null>(null)
+  const [highlightId, setHighlightId] = useState<number | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const nowForMonth = new Date()
   const [cursor, setCursor] = useState(() => {
@@ -76,6 +81,28 @@ export default function RoomPage() {
       window.removeEventListener('focus', onFocus)
     }
   }, [loadEvents, loadRoom])
+
+  useEffect(() => {
+    const date = params.get('date')
+    if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return
+    const [y, m] = date.split('-').map(Number)
+    setCursor({ year: y, month: m - 1 })
+    setFlashDate(date)
+    setHighlightId(Number(params.get('event')) || null)
+    // 새로고침·뒤로 가기 때 또 깜박이지 않게 주소에서 뺀다
+    setParams({}, { replace: true })
+  }, [params, setParams])
+
+  useEffect(() => {
+    if (!flashDate) return
+    const t = window.setTimeout(() => setFlashDate(null), FLASH_MS)
+    return () => window.clearTimeout(t)
+  }, [flashDate])
+
+  const pickDay = (day: string) => {
+    setSelectedDay(day)
+    setFlashDate(null)
+  }
 
   // 방을 막 만들었으면 초대 안내
   useEffect(() => {
@@ -208,7 +235,8 @@ export default function RoomPage() {
           month={cursor.month}
           events={events}
           members={members}
-          onPickDay={setSelectedDay}
+          onPickDay={pickDay}
+          flashDate={flashDate}
         />
       </main>
 
@@ -217,7 +245,11 @@ export default function RoomPage() {
           day={selectedDay}
           members={members}
           events={eventsOn(events, selectedDay)}
-          onClose={() => setSelectedDay(null)}
+          onClose={() => {
+            setSelectedDay(null)
+            setHighlightId(null)
+          }}
+          highlightId={highlightId}
           onAdd={() => setForm({ event: null, date: selectedDay })}
           onEdit={(e) => setForm({ event: e, date: selectedDay })}
           onDelete={deleteEvent}

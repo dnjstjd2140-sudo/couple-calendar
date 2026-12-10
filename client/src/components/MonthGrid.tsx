@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 
 import { WEEKDAYS, eventColor, eventsOn, hm, monthDays, ymd } from '../lib'
 import type { CalEvent, Member } from '../types'
@@ -13,10 +13,17 @@ interface Props {
   events: CalEvent[]
   members: Member[]
   onPickDay: (day: string) => void
+  /** 알림 링크로 들어왔을 때 깜박일 날짜 */
+  flashDate?: string | null
 }
 
 /** 날짜 칸에는 제목만 짧게. 칸을 누르면 그날 일정이 자세히 열린다. */
-export default function MonthGrid({ year, month, events, members, onPickDay }: Props) {
+export default function MonthGrid({ year, month, events, members, onPickDay, flashDate }: Props) {
+  const flashRef = useRef<HTMLButtonElement>(null)
+  // 깜박이는 칸이 화면 밖이면(휴대폰) 보이게 스크롤
+  useEffect(() => {
+    if (flashDate) flashRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }, [flashDate, year, month])
   const days = useMemo(() => monthDays(year, month), [year, month])
   const today = ymd(new Date())
 
@@ -35,7 +42,8 @@ export default function MonthGrid({ year, month, events, members, onPickDay }: P
         return (
           <button
             key={key}
-            className={`cell ${outside ? 'outside' : ''} ${key === today ? 'today' : ''}`}
+            ref={key === flashDate ? flashRef : undefined}
+            className={`cell ${outside ? 'outside' : ''} ${key === today ? 'today' : ''} ${key === flashDate ? 'flash' : ''}`}
             onClick={() => onPickDay(key)}
             aria-label={`${d.getMonth() + 1}월 ${d.getDate()}일, 일정 ${list.length}개`}
           >

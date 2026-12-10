@@ -1020,3 +1020,43 @@ a.btn.primary {
     width: 100%;
   }
 }
+
+/* 카톡 알림 링크로 들어온 날짜 칸: 3번 깜박(약 2.5초) → 옅은 강조 → 서서히 사라짐 (전체 7.5초) */
+@keyframes cell-flash {
+  0% { background: color-mix(in srgb, var(--accent) 8%, transparent); box-shadow: inset 0 0 0 2px var(--accent); }
+  5% { background: color-mix(in srgb, var(--accent) 30%, transparent); box-shadow: inset 0 0 0 3px var(--accent); }
+  11% { background: color-mix(in srgb, var(--accent) 8%, transparent); box-shadow: inset 0 0 0 2px var(--accent); }
+  16% { background: color-mix(in srgb, var(--accent) 30%, transparent); box-shadow: inset 0 0 0 3px var(--accent); }
+  22% { background: color-mix(in srgb, var(--accent) 8%, transparent); box-shadow: inset 0 0 0 2px var(--accent); }
+  27% { background: color-mix(in srgb, var(--accent) 30%, transparent); box-shadow: inset 0 0 0 3px var(--accent); }
+  33%, 80% { background: color-mix(in srgb, var(--accent) 14%, transparent); box-shadow: inset 0 0 0 2px var(--accent); }
+  100% { background: transparent; box-shadow: inset 0 0 0 0 transparent; }
+}
+/* 움직임 줄이기 설정: 깜박이지 않고 옅은 강조만 */
+@keyframes cell-flash-soft {
+  0%, 80% { background: color-mix(in srgb, var(--accent) 14%, transparent); box-shadow: inset 0 0 0 2px var(--accent); }
+  100% { background: transparent; box-shadow: inset 0 0 0 0 transparent; }
+}
+.cell.flash {
+  animation: cell-flash 7.5s ease-in-out;
+}
+
+/* 그날 목록에서 알림의 그 일정 카드 */
+@keyframes card-flash {
+  0%, 100% { box-shadow: 0 0 0 0 transparent; }
+  15%, 45%, 75% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c, var(--accent)) 45%, transparent); }
+  30%, 60% { box-shadow: 0 0 0 1px color-mix(in srgb, var(--c, var(--accent)) 30%, transparent); }
+}
+.event-card.flash {
+  animation: card-flash 2.4s ease-in-out;
+  background: color-mix(in srgb, var(--c, var(--accent)) 8%, var(--surface));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cell.flash {
+    animation: cell-flash-soft 7.5s ease-in-out;
+  }
+  .event-card.flash {
+    animation: none;
+  }
+}
