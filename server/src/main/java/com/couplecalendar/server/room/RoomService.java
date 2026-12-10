@@ -23,6 +23,7 @@ import com.couplecalendar.server.room.RoomDtos.MemberResponse;
 import com.couplecalendar.server.room.RoomDtos.RoomDetail;
 import com.couplecalendar.server.room.RoomDtos.RoomSummary;
 import com.couplecalendar.server.room.RoomDtos.UpcomingEvent;
+import com.couplecalendar.server.schedule.LegacyPendingOwnerRepository;
 import com.couplecalendar.server.schedule.RoomEventRepository;
 import com.couplecalendar.server.user.User;
 import com.couplecalendar.server.user.UserRepository;
@@ -39,13 +40,15 @@ public class RoomService {
 	private final RoomMemberRepository members;
 	private final RoomEventRepository events;
 	private final UserRepository users;
+	private final LegacyPendingOwnerRepository legacyPending;
 
 	public RoomService(RoomRepository rooms, RoomMemberRepository members, RoomEventRepository events,
-			UserRepository users) {
+			UserRepository users, LegacyPendingOwnerRepository legacyPending) {
 		this.rooms = rooms;
 		this.members = members;
 		this.events = events;
 		this.users = users;
+		this.legacyPending = legacyPending;
 	}
 
 	@Transactional(readOnly = true)
@@ -136,6 +139,11 @@ public class RoomService {
 			}
 			members.save(new RoomMember(room.getId(), userId, color));
 			room.touch();
+			// 예전 2인 달력에서 옮겨 온 방이면, 처음 들어오는 사람이 주인이 정해지지 않은 예전 일정(B)을 맡는다
+			if (legacyPending.existsByRoomId(room.getId())) {
+				legacyPending.assignTo(room.getId(), userId);
+				legacyPending.deleteByRoomId(room.getId());
+			}
 		}
 		return detail(room);
 	}
