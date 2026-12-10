@@ -14,7 +14,7 @@ class RoomNotifierTest {
 
 	private static RoomEventChanged event(Action action, LocalDate start, LocalDate end, LocalTime st, LocalTime et,
 			String location) {
-		return new RoomEventChanged(1, 2, action, "저녁 약속", start, end, st, et, location);
+		return new RoomEventChanged(1, 9, 2, action, "저녁 약속", start, end, st, et, location);
 	}
 
 	@Test
@@ -46,8 +46,17 @@ class RoomNotifierTest {
 
 	@Test
 	void 너무_길면_자른다() {
-		String text = RoomNotifier.message("방", "원성", new RoomEventChanged(1, 2, Action.UPDATED, "가".repeat(300),
+		String text = RoomNotifier.message("방", "원성", new RoomEventChanged(1, 9, 2, Action.UPDATED, "가".repeat(300),
 				LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 1), null, null, null));
 		assertThat(text).hasSize(200).endsWith("…");
+	}
+
+	@Test
+	void 링크에_날짜와_일정번호() {
+		LocalDate d = LocalDate.of(2026, 12, 24);
+		assertThat(RoomNotifier.link("http://x", event(Action.CREATED, d, d, null, null, null)))
+				.isEqualTo("http://x/rooms/1?date=2026-12-24&event=9");
+		assertThat(RoomNotifier.link("http://x", event(Action.DELETED, d, d, null, null, null)))
+				.isEqualTo("http://x/rooms/1?date=2026-12-24");
 	}
 }

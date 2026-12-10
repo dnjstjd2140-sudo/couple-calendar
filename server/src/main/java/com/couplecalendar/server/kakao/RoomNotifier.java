@@ -71,12 +71,18 @@ public class RoomNotifier {
 		}
 		String actorName = users.findById(e.actorId()).map(User::getNickname).orElse(null);
 		String text = message(room.getName(), actorName, e);
-		String url = kakao.linkBaseUrl() + "/rooms/" + e.roomId();
+		String url = link(kakao.linkBaseUrl(), e);
 		for (UserKakaoToken token : tokens.findByUserIdIn(receivers)) {
 			if (token.canSendMessage()) {
 				send(token, text, url);
 			}
 		}
+	}
+
+	/** 알림 링크: 그 방 + 그 날짜(화면이 그 달로 가서 깜박인다). 삭제가 아니면 일정 번호도 붙여 그날 목록에서 강조한다. */
+	static String link(String base, RoomEventChanged e) {
+		String url = base + "/rooms/" + e.roomId() + "?date=" + e.startDate();
+		return e.action() == RoomEventChanged.Action.DELETED ? url : url + "&event=" + e.eventId();
 	}
 
 	static String message(String roomName, String actorName, RoomEventChanged e) {
