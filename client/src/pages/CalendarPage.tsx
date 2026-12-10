@@ -157,8 +157,16 @@ export default function CalendarPage() {
     <div className="app">
       <header className="topbar">
         <div className="brand">
-          <span className="logo">CC</span>
-          <span className="tagline">우리 CC할까?</span>
+          <span className="logo" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="5" width="18" height="16" rx="3" />
+              <path d="M3 10h18M8 3v4M16 3v4" />
+              <circle cx="8.5" cy="14.5" r="1" fill="currentColor" stroke="none" />
+              <circle cx="12" cy="14.5" r="1" fill="currentColor" stroke="none" />
+              <circle cx="15.5" cy="14.5" r="1" fill="currentColor" stroke="none" />
+            </svg>
+          </span>
+          <span className="tagline">캘린더 톡</span>
         </div>
         <div className="top-actions">
           <button className="btn ghost sm" onClick={shareLink}>

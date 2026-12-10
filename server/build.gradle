@@ -6,7 +6,7 @@ plugins {
 
 group = 'com.couplecalendar'
 version = '0.0.1-SNAPSHOT'
-description = 'CC - couple shared calendar API'
+description = '캘린더 톡 - shared calendar API'
 
 java {
 	toolchain {

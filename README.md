@@ -1,4 +1,4 @@
-# CC · 우리 CC할까?
+# 캘린더 톡
 
 둘이 같이 보는 공유 달력. 들어가면 바로 이번 달 달력이 나오고, 날짜를 누르면 그날 일정이 자세히 열린다.
 
@@ -82,7 +82,7 @@ GitHub 에서 `couple-calendar` 레포를 **Private** 으로 만든 뒤:
 cd C:\workspace\couple-calendar
 git init -b main
 git add .
-git commit -m "CC 공유 달력 첫 버전"
+git commit -m "캘린더 톡 첫 버전"
 git remote add origin https://github.com/<내 계정>/couple-calendar.git
 git push -u origin main
 ```
