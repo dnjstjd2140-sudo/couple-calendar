@@ -1,22 +1,23 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 
 import Modal from './Modal'
-import { hm } from '../lib'
-import type { CalEvent, CalendarInfo, EventInput, Owner } from '../types'
+import { TOGETHER_COLOR, hm, memberColor } from '../lib'
+import type { CalEvent, EventInput, Member } from '../types'
 
 interface Props {
-  cal: CalendarInfo
+  members: Member[]
   /** 수정이면 기존 일정, 추가면 null */
   event: CalEvent | null
   defaultDate: string
-  defaultOwner: Owner
+  /** 새 일정의 기본 주인 (나) */
+  defaultOwner: number | null
   onClose: () => void
   onSubmit: (input: EventInput) => Promise<void>
 }
 
-export default function EventForm({ cal, event, defaultDate, defaultOwner, onClose, onSubmit }: Props) {
+export default function EventForm({ members, event, defaultDate, defaultOwner, onClose, onSubmit }: Props) {
   const [title, setTitle] = useState(event?.title ?? '')
-  const [owner, setOwner] = useState<Owner>(event?.owner ?? defaultOwner)
+  const [owner, setOwner] = useState<number | null>(event ? event.ownerUserId : defaultOwner)
   const [startDate, setStartDate] = useState(event?.startDate ?? defaultDate)
   const [endDate, setEndDate] = useState(event?.endDate ?? defaultDate)
   const [allDay, setAllDay] = useState(event ? !event.startTime : true)
@@ -26,29 +27,37 @@ export default function EventForm({ cal, event, defaultDate, defaultOwner, onClo
   const [memo, setMemo] = useState(event?.memo ?? '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [titleError, setTitleError] = useState(false)
+  const titleRef = useRef<HTMLInputElement>(null)
+  /** 여러 날 일정은 시간 없이 날짜만 (하루 종일 체크도 숨김) */
+  const multiDay = startDate !== endDate
+  const timed = !multiDay && !allDay
 
-  const owners: { value: Owner; label: string }[] = [
-    { value: 'A', label: cal.memberAName },
-    { value: 'B', label: cal.memberBName },
-    { value: 'BOTH', label: '같이' },
+  const owners: { value: number | null; label: string; color: string }[] = [
+    ...members.map((m) => ({ value: m.userId, label: m.nickname, color: memberColor(m.colorIndex) })),
+    { value: null, label: '같이', color: TOGETHER_COLOR },
   ]
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    if (!title.trim()) return setError('제목을 적어 주세요.')
+    if (!title.trim()) {
+      setTitleError(true)
+      titleRef.current?.focus()
+      return
+    }
     if (endDate < startDate) return setError('끝나는 날이 시작하는 날보다 빨라요.')
-    if (!allDay && endTime && startDate === endDate && endTime < startTime)
+    if (timed && endTime && endTime < startTime)
       return setError('끝나는 시간이 시작 시간보다 빨라요.')
     setSaving(true)
     setError(null)
     try {
       await onSubmit({
         title: title.trim(),
-        owner,
+        ownerUserId: owner,
         startDate,
         endDate,
-        startTime: allDay ? null : startTime,
-        endTime: allDay || !endTime ? null : endTime,
+        startTime: timed ? startTime : null,
+        endTime: timed && endTime ? endTime : null,
         location: location.trim() || null,
         memo: memo.trim() || null,
       })
@@ -77,23 +86,30 @@ export default function EventForm({ cal, event, defaultDate, defaultOwner, onClo
         <label className="field">
           <span>제목</span>
           <input
+            ref={titleRef}
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="예) 성수 데이트"
+            onChange={(e) => {
+              setTitle(e.target.value)
+              if (e.target.value.trim()) setTitleError(false)
+            }}
+            className={titleError ? 'invalid' : undefined}
+            aria-invalid={titleError}
+            placeholder="예) 저녁 약속"
             maxLength={100}
             autoFocus
           />
+          {titleError && <small className="field-error">제목을 입력해 주세요.</small>}
         </label>
 
         <div className="field">
           <span>누구 일정?</span>
-          <div className="segmented">
+          <div className="segmented wrap">
             {owners.map((o) => (
               <button
-                key={o.value}
+                key={o.value ?? 'together'}
                 type="button"
                 className={owner === o.value ? 'on' : ''}
-                style={{ ['--c' as string]: `var(--owner-${o.value === 'BOTH' ? 'both' : o.value.toLowerCase()})` }}
+                style={{ ['--c' as string]: o.color }}
                 onClick={() => setOwner(o.value)}
               >
                 {o.label}
@@ -121,12 +137,14 @@ export default function EventForm({ cal, event, defaultDate, defaultOwner, onClo
           </label>
         </div>
 
-        <label className="check">
-          <input type="checkbox" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} />
-          하루 종일
-        </label>
+        {!multiDay && (
+          <label className="check">
+            <input type="checkbox" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} />
+            하루 종일
+          </label>
+        )}
 
-        {!allDay && (
+        {timed && (
           <div className="row">
             <label className="field">
               <span>시작 시간</span>

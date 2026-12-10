@@ -1,19 +1,22 @@
 import { useMemo } from 'react'
 
-import { OWNER_COLOR, WEEKDAYS, eventsOn, hm, monthDays, ymd } from '../lib'
-import type { CalEvent } from '../types'
+import { WEEKDAYS, eventColor, eventsOn, hm, monthDays, ymd } from '../lib'
+import type { CalEvent, Member } from '../types'
 
 const MAX_CHIPS = 3
+/** 날짜 숫자 옆 색 점: 일정 하나에 점 하나 (최대 4개) */
+const MAX_DOTS = 4
 
 interface Props {
   year: number
   month: number
   events: CalEvent[]
+  members: Member[]
   onPickDay: (day: string) => void
 }
 
 /** 날짜 칸에는 제목만 짧게. 칸을 누르면 그날 일정이 자세히 열린다. */
-export default function MonthGrid({ year, month, events, onPickDay }: Props) {
+export default function MonthGrid({ year, month, events, members, onPickDay }: Props) {
   const days = useMemo(() => monthDays(year, month), [year, month])
   const today = ymd(new Date())
 
@@ -36,7 +39,16 @@ export default function MonthGrid({ year, month, events, onPickDay }: Props) {
             onClick={() => onPickDay(key)}
             aria-label={`${d.getMonth() + 1}월 ${d.getDate()}일, 일정 ${list.length}개`}
           >
-            <span className={`daynum ${dow === 0 ? 'sun' : dow === 6 ? 'sat' : ''}`}>{d.getDate()}</span>
+            <span className="cell-head">
+              <span className={`daynum ${dow === 0 ? 'sun' : dow === 6 ? 'sat' : ''}`}>{d.getDate()}</span>
+              {list.length > 0 && (
+                <span className="dots" aria-hidden="true">
+                  {list.slice(0, MAX_DOTS).map((e) => (
+                    <span key={e.id} className="dot" style={{ background: eventColor(members, e.ownerUserId) }} />
+                  ))}
+                </span>
+              )}
+            </span>
             <span className="chips">
               {list.slice(0, MAX_CHIPS).map((e) => {
                 const multi = e.startDate !== e.endDate
@@ -44,7 +56,7 @@ export default function MonthGrid({ year, month, events, onPickDay }: Props) {
                   <span
                     key={e.id}
                     className={`chip ${multi ? 'multi' : ''}`}
-                    style={{ ['--c' as string]: OWNER_COLOR[e.owner] }}
+                    style={{ ['--c' as string]: eventColor(members, e.ownerUserId) }}
                   >
                     {e.startTime && !multi && <span className="chip-time">{hm(e.startTime)}</span>}
                     <span className="chip-title">{e.title}</span>

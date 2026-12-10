@@ -1,4 +1,4 @@
-import type { CalEvent, CalendarInfo, Owner } from './types'
+import type { CalEvent, Member } from './types'
 
 export const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토']
 
@@ -30,7 +30,7 @@ export function monthDays(year: number, month: number): Date[] {
 /** 'HH:mm:ss' → 'HH:mm' */
 export const hm = (t: string | null) => (t ? t.slice(0, 5) : '')
 
-export function timeLabel(e: CalEvent): string {
+export function timeLabel(e: Pick<CalEvent, 'startTime' | 'endTime'>): string {
   if (!e.startTime) return '하루 종일'
   return e.endTime ? `${hm(e.startTime)} – ${hm(e.endTime)}` : hm(e.startTime)
 }
@@ -40,23 +40,48 @@ export function dayLabel(s: string): string {
   return `${d.getMonth() + 1}월 ${d.getDate()}일 (${WEEKDAYS[d.getDay()]})`
 }
 
-export function periodLabel(e: CalEvent): string | null {
+/** 방 목록용: 오늘/내일/12월 20일 (토) */
+export function relativeDayLabel(s: string): string {
+  const today = ymd(new Date())
+  if (s <= today) return '오늘'
+  if (s === ymd(addDays(new Date(), 1))) return '내일'
+  return dayLabel(s)
+}
+
+/** 여러 날 일정: 12/11 (금) – 12/16 (수). 하루 일정이면 null */
+export function periodLabel(e: Pick<CalEvent, 'startDate' | 'endDate'>): string | null {
   if (e.startDate === e.endDate) return null
-  const a = parseYmd(e.startDate)
-  const b = parseYmd(e.endDate)
-  return `${a.getMonth() + 1}/${a.getDate()} – ${b.getMonth() + 1}/${b.getDate()}`
+  const f = (s: string) => {
+    const d = parseYmd(s)
+    return `${d.getMonth() + 1}/${d.getDate()} (${WEEKDAYS[d.getDay()]})`
+  }
+  return `${f(e.startDate)} – ${f(e.endDate)}`
 }
 
-export const OWNER_COLOR: Record<Owner, string> = {
-  A: 'var(--owner-a)',
-  B: 'var(--owner-b)',
-  BOTH: 'var(--owner-both)',
+/** 일정 카드의 시간 줄: 여러 날이면 날짜 범위만, 하루면 시간 또는 '하루 종일' */
+export function whenLabel(e: CalEvent): string {
+  return periodLabel(e) ?? timeLabel(e)
 }
 
-export function ownerName(cal: CalendarInfo, owner: Owner): string {
-  if (owner === 'A') return cal.memberAName
-  if (owner === 'B') return cal.memberBName
-  return '같이'
+/* ---------- 멤버 색 ---------- */
+
+/** 서버 RoomService.COLORS 와 개수를 맞춘다 (index.css 의 --m0 ~ --m7) */
+export const MEMBER_COLOR_COUNT = 8
+export const TOGETHER_COLOR = 'var(--together)'
+
+export function memberColor(colorIndex: number): string {
+  return `var(--m${((colorIndex % MEMBER_COLOR_COUNT) + MEMBER_COLOR_COUNT) % MEMBER_COLOR_COUNT})`
+}
+
+/** 일정 색: 주인 멤버 색, "같이"(또는 방을 나간 사람)면 같이 색 */
+export function eventColor(members: Member[], ownerUserId: number | null): string {
+  const m = ownerUserId == null ? undefined : members.find((x) => x.userId === ownerUserId)
+  return m ? memberColor(m.colorIndex) : TOGETHER_COLOR
+}
+
+export function ownerLabel(members: Member[], ownerUserId: number | null): string {
+  if (ownerUserId == null) return '같이'
+  return members.find((x) => x.userId === ownerUserId)?.nickname ?? '나간 멤버'
 }
 
 /** 하루 종일·여러 날 일정 먼저, 그다음 시간순 */
@@ -71,36 +96,6 @@ export function sortEvents(list: CalEvent[]): CalEvent[] {
 
 export function eventsOn(events: CalEvent[], day: string): CalEvent[] {
   return sortEvents(events.filter((e) => e.startDate <= day && day <= e.endDate))
-}
-
-/* ---------- 브라우저에만 저장하는 개인 설정 ---------- */
-
-const LAST_CODE = 'cc:lastCode'
-const meKey = (code: string) => `cc:me:${code}`
-
-function safeGet(key: string): string | null {
-  try {
-    return localStorage.getItem(key)
-  } catch {
-    return null
-  }
-}
-function safeSet(key: string, value: string) {
-  try {
-    localStorage.setItem(key, value)
-  } catch {
-    /* 저장 불가(사생활 보호 모드 등) — 무시 */
-  }
-}
-
-export const prefs = {
-  lastCode: () => safeGet(LAST_CODE),
-  setLastCode: (code: string) => safeSet(LAST_CODE, code),
-  me: (code: string): 'A' | 'B' | null => {
-    const v = safeGet(meKey(code))
-    return v === 'A' || v === 'B' ? v : null
-  },
-  setMe: (code: string, me: 'A' | 'B') => safeSet(meKey(code), me),
 }
 
 /** http(IP 주소)에서는 navigator.clipboard 가 막혀 있어서 예전 방식으로 대체 */
@@ -127,4 +122,8 @@ export async function copyText(text: string): Promise<boolean> {
   }
   document.body.removeChild(ta)
   return ok
+}
+
+export function inviteUrl(code: string): string {
+  return `${window.location.origin}/invite/${code}`
 }

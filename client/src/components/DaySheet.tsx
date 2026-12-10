@@ -1,10 +1,10 @@
 import Modal from './Modal'
-import { OWNER_COLOR, dayLabel, ownerName, periodLabel, timeLabel } from '../lib'
-import type { CalEvent, CalendarInfo } from '../types'
+import { dayLabel, eventColor, ownerLabel, whenLabel } from '../lib'
+import type { CalEvent, Member } from '../types'
 
 interface Props {
   day: string
-  cal: CalendarInfo
+  members: Member[]
   events: CalEvent[]
   onClose: () => void
   onAdd: () => void
@@ -13,7 +13,7 @@ interface Props {
 }
 
 /** 날짜를 눌렀을 때: 그날 일정을 자세히 */
-export default function DaySheet({ day, cal, events, onClose, onAdd, onEdit, onDelete }: Props) {
+export default function DaySheet({ day, members, events, onClose, onAdd, onEdit, onDelete }: Props) {
   return (
     <Modal
       title={dayLabel(day)}
@@ -29,14 +29,12 @@ export default function DaySheet({ day, cal, events, onClose, onAdd, onEdit, onD
       ) : (
         <ul className="event-list">
           {events.map((e) => {
-            const period = periodLabel(e)
             return (
-              <li key={e.id} className="event-card" style={{ ['--c' as string]: OWNER_COLOR[e.owner] }}>
+              <li key={e.id} className="event-card" style={{ ['--c' as string]: eventColor(members, e.ownerUserId) }}>
                 <div className="event-top">
-                  <span className="owner-tag">{ownerName(cal, e.owner)}</span>
+                  <span className="owner-tag">{ownerLabel(members, e.ownerUserId)}</span>
                   <span className="event-time">
-                    {timeLabel(e)}
-                    {period && ` · ${period}`}
+                    {whenLabel(e)}
                   </span>
                 </div>
                 <h3 className="event-title">{e.title}</h3>
