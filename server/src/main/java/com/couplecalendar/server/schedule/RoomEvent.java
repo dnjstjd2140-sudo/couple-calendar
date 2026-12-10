@@ -1,4 +1,4 @@
-package com.couplecalendar.server.event;
+package com.couplecalendar.server.schedule;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -6,24 +6,28 @@ import java.time.LocalTime;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 
+/** 방 달력의 일정. ownerUserId = 누구 일정인지 (null 이면 "같이"), createdBy = 만든 사람. */
 @Entity
-@Table(name = "events", indexes = @Index(name = "idx_events_calendar_dates", columnList = "calendarId,startDate,endDate"))
-public class CalendarEvent {
+@Table(name = "room_events", indexes = @Index(name = "idx_room_events_room_dates", columnList = "roomId,startDate,endDate"))
+public class RoomEvent {
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
 	@Column(nullable = false)
-	private Long calendarId;
+	private Long roomId;
+
+	@Column(nullable = false)
+	private Long createdBy;
+
+	private Long ownerUserId;
 
 	@Column(nullable = false, length = 100)
 	private String title;
@@ -36,6 +40,7 @@ public class CalendarEvent {
 
 	/** null 이면 하루 종일 */
 	private LocalTime startTime;
+
 	private LocalTime endTime;
 
 	@Column(length = 100)
@@ -44,21 +49,18 @@ public class CalendarEvent {
 	@Column(length = 2000)
 	private String memo;
 
-	@Enumerated(EnumType.STRING)
-	@Column(nullable = false, length = 10)
-	private Owner owner;
-
 	@Column(nullable = false)
 	private Instant createdAt;
 
 	@Column(nullable = false)
 	private Instant updatedAt;
 
-	protected CalendarEvent() {
+	protected RoomEvent() {
 	}
 
-	public CalendarEvent(Long calendarId) {
-		this.calendarId = calendarId;
+	public RoomEvent(Long roomId, Long createdBy) {
+		this.roomId = roomId;
+		this.createdBy = createdBy;
 		this.createdAt = Instant.now();
 	}
 
@@ -73,13 +75,13 @@ public class CalendarEvent {
 			throw new IllegalArgumentException("끝나는 시간이 시작 시간보다 빨라요.");
 		}
 		this.title = req.title().strip();
+		this.ownerUserId = req.ownerUserId();
 		this.startDate = req.startDate();
 		this.endDate = end;
 		this.startTime = start;
 		this.endTime = finish;
 		this.location = blankToNull(req.location());
 		this.memo = blankToNull(req.memo());
-		this.owner = req.owner();
 		this.updatedAt = Instant.now();
 	}
 
@@ -88,7 +90,9 @@ public class CalendarEvent {
 	}
 
 	public Long getId() { return id; }
-	public Long getCalendarId() { return calendarId; }
+	public Long getRoomId() { return roomId; }
+	public Long getCreatedBy() { return createdBy; }
+	public Long getOwnerUserId() { return ownerUserId; }
 	public String getTitle() { return title; }
 	public LocalDate getStartDate() { return startDate; }
 	public LocalDate getEndDate() { return endDate; }
@@ -96,6 +100,4 @@ public class CalendarEvent {
 	public LocalTime getEndTime() { return endTime; }
 	public String getLocation() { return location; }
 	public String getMemo() { return memo; }
-	public Owner getOwner() { return owner; }
-	public Instant getUpdatedAt() { return updatedAt; }
 }
