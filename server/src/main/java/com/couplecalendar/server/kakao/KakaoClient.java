@@ -17,7 +17,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * 카카오 OAuth + 카카오톡 "나에게 보내기" API.
+ * 카카오 로그인(OAuth) + 카카오톡 메시지 API.
  * 키는 server/.env 또는 환경변수 KAKAO_REST_API_KEY (선택: KAKAO_CLIENT_SECRET).
  */
 @Component
@@ -30,16 +30,22 @@ public class KakaoClient {
 	private final ObjectMapper json;
 	private final String restApiKey;
 	private final String clientSecret;
+	private final String loginScopes;
 	private final String baseUrl;
+	private final String linkBaseUrl;
 
 	public KakaoClient(ObjectMapper json,
 			@Value("${kakao.rest-api-key:}") String restApiKey,
 			@Value("${kakao.client-secret:}") String clientSecret,
-			@Value("${app.base-url}") String baseUrl) {
+			@Value("${kakao.login-scopes:}") String loginScopes,
+			@Value("${app.base-url}") String baseUrl,
+			@Value("${app.link-base-url:}") String linkBaseUrl) {
 		this.json = json;
 		this.restApiKey = restApiKey;
 		this.clientSecret = clientSecret;
+		this.loginScopes = loginScopes.replace(" ", "");
 		this.baseUrl = baseUrl.replaceAll("/+$", "");
+		this.linkBaseUrl = linkBaseUrl.isBlank() ? this.baseUrl : linkBaseUrl.replaceAll("/+$", "");
 	}
 
 	public record TokenResponse(
@@ -50,13 +56,9 @@ public class KakaoClient {
 			@JsonProperty("refresh_token_expires_in") Long refreshTokenExpiresIn,
 			String scope) {
 
-		/** "카카오톡 메시지 전송"과 "친구 목록"에 둘 다 동의했는지 (선택 동의라 빠질 수 있다) */
+		/** "카카오톡 메시지 전송"에 동의했는지 (선택 동의라 빠질 수 있다) */
 		public boolean canSendMessage() {
-			if (scope == null) {
-				return false;
-			}
-			List<String> scopes = java.util.Arrays.asList(scope.split(" "));
-			return scopes.contains("talk_message") && scopes.contains("friends");
+			return scope != null && java.util.Arrays.asList(scope.split(" ")).contains("talk_message");
 		}
 	}
 
@@ -68,14 +70,29 @@ public class KakaoClient {
 		return baseUrl;
 	}
 
-	public String redirectUri() {
-		return baseUrl + "/api/kakao/callback";
+	/** 카톡 메시지 속 링크 주소 (카카오 웹 도메인에 등록된 주소여야 열린다) */
+	public String linkBaseUrl() {
+		return linkBaseUrl;
 	}
 
+	public String redirectUri() {
+		return baseUrl + "/api/auth/kakao/callback";
+	}
+
+	/**
+	 * 카카오 로그인 페이지 주소. kakao.login-scopes 가 비어 있으면 카카오 디벨로퍼스 "동의항목"에 설정한 항목을 묻는다.
+	 * 값을 주면 그 항목만 묻는다 (동의항목에 설정 안 된 항목을 넣으면 카카오가 에러를 낸다).
+	 */
 	public String authorizeUrl(String state) {
-		return AUTH + "/oauth/authorize?response_type=code&scope=talk_message,friends"
+		return authorizeUrl(state, loginScopes);
+	}
+
+	/** scope 를 직접 정해서 (예: 카톡 알림 켜기 → talk_message 추가 동의). 이미 동의한 항목은 다시 안 묻는다. */
+	public String authorizeUrl(String state, String scopes) {
+		return AUTH + "/oauth/authorize?response_type=code"
 				+ "&client_id=" + enc(restApiKey)
 				+ "&redirect_uri=" + enc(redirectUri())
+				+ (scopes == null || scopes.isBlank() ? "" : "&scope=" + enc(scopes))
 				+ "&state=" + enc(state);
 	}
 
@@ -92,16 +109,35 @@ public class KakaoClient {
 		return token(form);
 	}
 
-	/** 로그인한 사람의 카카오 회원번호 */
-	public long myUserId(String accessToken) {
-		Me me = http.get().uri(API + "/v2/user/me")
+	/** 로그인한 사람의 카카오 회원번호와 프로필 */
+	public Me me(String accessToken) {
+		return http.get().uri(API + "/v2/user/me")
 				.header("Authorization", "Bearer " + accessToken)
 				.retrieve()
 				.body(Me.class);
-		return me.id();
 	}
 
-	record Me(long id) {
+	public record Me(long id, @JsonProperty("kakao_account") Account account) {
+		public String nickname() {
+			return account == null || account.profile() == null ? null : account.profile().nickname();
+		}
+
+		/** 기본 이미지(카카오 기본 프로필)면 null */
+		public String profileImageUrl() {
+			if (account == null || account.profile() == null) {
+				return null;
+			}
+			Profile p = account.profile();
+			return Boolean.TRUE.equals(p.defaultImage()) ? null : p.thumbnailImageUrl();
+		}
+	}
+
+	public record Account(Profile profile) {
+	}
+
+	public record Profile(String nickname,
+			@JsonProperty("thumbnail_image_url") String thumbnailImageUrl,
+			@JsonProperty("is_default_image") Boolean defaultImage) {
 	}
 
 	record Friend(Long id, String uuid, @JsonProperty("allowed_msg") Boolean allowedMsg) {
@@ -149,7 +185,7 @@ public class KakaoClient {
 				"object_type", "text",
 				"text", text,
 				"link", Map.of("web_url", url, "mobile_web_url", url),
-				"button_title", "달력 열기");
+				"button_title", "캘린더 톡 열기");
 	}
 
 	private void post(String accessToken, String path, Map<String, Object> template, String receiverUuids) {

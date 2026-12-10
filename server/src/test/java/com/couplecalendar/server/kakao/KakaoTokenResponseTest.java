@@ -33,4 +33,23 @@ class KakaoTokenResponseTest {
 		assertEquals(5183999L, t.refreshTokenExpiresIn());
 		assertEquals(true, t.canSendMessage());
 	}
+
+	@Test
+	void 내_정보_응답에서_닉네임과_프로필사진() {
+		KakaoClient.Me me = json.readValue("""
+				{"id":123,"kakao_account":{"profile":{"nickname":"원성",
+				 "thumbnail_image_url":"http://k.kakaocdn.net/a.jpg","is_default_image":false}}}""",
+				KakaoClient.Me.class);
+		assertEquals(123L, me.id());
+		assertEquals("원성", me.nickname());
+		assertEquals("http://k.kakaocdn.net/a.jpg", me.profileImageUrl());
+	}
+
+	@Test
+	void 기본_프로필사진이면_사진없음() {
+		KakaoClient.Me me = json.readValue("""
+				{"id":1,"kakao_account":{"profile":{"nickname":"a","thumbnail_image_url":"x","is_default_image":true}}}""",
+				KakaoClient.Me.class);
+		assertNull(me.profileImageUrl());
+	}
 }

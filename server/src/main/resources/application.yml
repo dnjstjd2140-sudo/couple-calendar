@@ -22,14 +22,20 @@ spring:
 
 server:
   port: 8081
-
 app:
-  # 사람이 브라우저로 여는 주소. 카톡 알림 링크와 카카오 로그인 돌아올 주소(/api/kakao/callback)에 쓴다.
-  # 로컬: Vite 화면 주소, 운영: http://64.176.229.225:8081
+  # 사람이 브라우저로 여는 주소. 카카오 로그인 돌아올 주소(<base-url>/api/auth/kakao/callback)와 카톡 알림 링크에 쓴다.
+  # 로컬: Vite 화면 주소, 운영: 운영 주소
   base-url: ${APP_BASE_URL:http://localhost:5174}
+  # 카톡 알림 링크 주소. 비우면 base-url. 로컬은 카카오가 127.0.0.1 을 웹 도메인으로 안 받아서 이미 등록된 localhost 로 보낸다.
+  link-base-url: ${APP_LINK_BASE_URL:}
+  # 로그인 토큰 서명 키 (32자 이상). 운영은 반드시 JWT_SECRET 환경변수로 긴 임의 문자열을 넣는다.
+  jwt-secret: ${JWT_SECRET:dev-only-jwt-secret-change-me-0123456789}
+  jwt-ttl-days: 30
 
 kakao:
-  # 카카오 디벨로퍼스 > 앱 > 앱 키 > REST API 키. 비어 있으면 카톡 알림 기능이 꺼진다.
+  # 카카오 디벨로퍼스 > 앱 > 앱 키 > REST API 키. 비어 있으면 카카오 로그인 버튼이 동작하지 않는다.
   rest-api-key: ${KAKAO_REST_API_KEY:}
   # 보안 > Client Secret 을 "사용함"으로 켠 경우에만
   client-secret: ${KAKAO_CLIENT_SECRET:}
+  # 로그인 때 물어볼 동의항목 (쉼표로). 비우면 카카오 디벨로퍼스 "동의항목"에 설정한 것을 다 묻는다.
+  login-scopes: ${KAKAO_LOGIN_SCOPES:}
