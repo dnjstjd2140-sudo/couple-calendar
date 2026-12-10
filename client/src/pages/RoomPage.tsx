@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import { ApiError, api } from '../api'
@@ -53,9 +53,13 @@ export default function RoomPage() {
   }, [roomId])
 
   // 일정 (+ 30초마다, 창으로 돌아올 때 새로고침해서 다른 사람 변경 반영)
+  // 달을 빨리 넘기면 예전 달 응답이 늦게 와서 덮어쓸 수 있다 → 마지막 요청 응답만 반영
+  const latestLoad = useRef(0)
   const loadEvents = useCallback(async () => {
+    const seq = ++latestLoad.current
     try {
-      setEvents(await api.listEvents(roomId, range.from, range.to))
+      const list = await api.listEvents(roomId, range.from, range.to)
+      if (seq === latestLoad.current) setEvents(list)
     } catch {
       /* 다음 새로고침 때 다시 시도 */
     }
